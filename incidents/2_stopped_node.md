@@ -4,7 +4,7 @@
 
 ## What we broke
 
-We stopped one of the two worker nodes with `docker stop`, like a computer that loses power. We did it twice, because the volume of the database belongs to one worker:
+We stopped one of the two worker nodes with `docker stop`, like a server that is switched off. We did it with both, because the volume of the database belongs to one worker:
 
 - **`release-guard-worker`** ran the database and two of the five app pods.
 - **`release-guard-worker2`** ran two app pods and no database.
@@ -17,7 +17,9 @@ We stopped one of the two worker nodes with `docker stop`, like a computer that 
 | Last failed request | 2:43, while the node was still off | 6:28, after the node was back |
 | First alert | `PodsNotAnswering` after 0:59 | `PodsNotAnswering` and `RequestsFailing` after 1:09 |
 
-FIXME-MINUTES
+Without the database, almost all failures came in the first minute, before Kubernetes noticed the stopped node. In a second run with the same worker, three app pods were on it. Then 1,703 of 19,106 requests failed (9%): 1,544 in the first minute, 144 in the second, 15 in the third and none later.
+
+The app itself reported no error in that run. All failed requests went to pods that were gone, and only k6 could see them.
 
 ## How we saw it
 
@@ -45,6 +47,7 @@ One thing stayed wrong without any message: all five app pods were on one worker
 
 - **The alert `PodsNotAnswering`** in [monitoring.yaml](../chart/templates/monitoring.yaml). The usual Kubernetes alerts for a missing node wait 15 minutes.
 - **Short time limits for the database**, from [failure 4](4_blocked_database.md). Now the pages without data keep working.
+- **`RolloutDegraded` ignores missing pods.** In the second run it fired too and sent us to Git, although nothing had been released.
 - **Prometheus and k6 run on the control plane node.** Before, Prometheus could be on the stopped worker, and nobody would have measured anything.
 
 **What we did not change:** the database is still one copy on one node. A real setup needs a database with several copies, or a volume that can move, such as a network disk.

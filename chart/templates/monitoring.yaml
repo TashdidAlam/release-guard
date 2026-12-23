@@ -24,9 +24,10 @@ spec:
   groups:
     - name: releases
       rules:
-        # The metric has no phase "Degraded". These four together mean the same.
+        # The metric has no phase "Degraded". "Timeout" is not a failed release here: with
+        # progressDeadlineAbort that is "Abort", and "Timeout" means that running pods are missing.
         - alert: RolloutDegraded
-          expr: rollout_info{exported_namespace="{{ .Release.Namespace }}", phase=~"Abort|Timeout|Error|InvalidSpec"} == 1
+          expr: rollout_info{exported_namespace="{{ .Release.Namespace }}", phase=~"Abort|Error|InvalidSpec"} == 1
           for: 30s
           labels:
             severity: warning
