@@ -1,5 +1,5 @@
-apiVersion: apps/v1
-kind: Deployment
+apiVersion: argoproj.io/v1alpha1
+kind: Rollout
 metadata:
   name: order-desk
   labels:
@@ -9,6 +9,21 @@ spec:
   replicas: {{ .Values.replicas }}
   selector:
     matchLabels: { app: order-desk }
+  strategy:
+    canary:
+      analysis:
+        # Start when the first new pod is ready.
+        startingStep: 1
+        templates:
+          - templateName: new-version
+        args:
+          - name: version
+            valueFrom: { podTemplateHashValue: Latest }
+      steps:
+        {{- range .Values.release.shares }}
+        - setWeight: {{ . }}
+        - pause: { duration: {{ $.Values.release.pause }} }
+        {{- end }}
   template:
     metadata:
       labels:
@@ -43,6 +58,10 @@ spec:
             httpGet: { path: /health, port: http }
             initialDelaySeconds: 10
             timeoutSeconds: 3
+          # Time for the other pods and nodes to stop sending requests here.
+          lifecycle:
+            preStop:
+              sleep: { seconds: 5 }
           resources:
             {{- toYaml .Values.resources | nindent 12 }}
           securityContext:

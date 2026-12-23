@@ -1,0 +1,45 @@
+{{- define "new.version" -}}
+namespace="{{ .Release.Namespace }}", version="{{ `{{args.version}}` }}"
+{{- end }}
+apiVersion: argoproj.io/v1alpha1
+kind: AnalysisTemplate
+metadata:
+  name: new-version
+  labels:
+    {{- include "labels" . | nindent 4 }}
+spec:
+  args:
+    - name: version
+  metrics:
+    # Without requests the other two checks have no answer, so this one decides.
+    - name: traffic
+      initialDelay: 45s
+      interval: 30s
+      failureLimit: {{ .Values.release.badMeasurementsAllowed }}
+      successCondition: result[0] >= {{ .Values.release.minRequests }}
+      provider:
+        prometheus:
+          address: {{ .Values.release.prometheus }}
+          query: |
+            sum(increase(http_request_duration_seconds_count{ {{- include "new.version" . -}} }[30s])) or vector(0)
+    - name: errors
+      initialDelay: 45s
+      interval: 30s
+      failureLimit: {{ .Values.release.badMeasurementsAllowed }}
+      successCondition: len(result) == 0 || isNaN(result[0]) || result[0] <= {{ .Values.release.maxErrorShare }}
+      provider:
+        prometheus:
+          address: {{ .Values.release.prometheus }}
+          query: |
+            (sum(rate(http_request_duration_seconds_count{ {{- include "new.version" . }}, status=~"5.."}[30s])) or vector(0))
+            / sum(rate(http_request_duration_seconds_count{ {{- include "new.version" . -}} }[30s]))
+    - name: speed
+      initialDelay: 45s
+      interval: 30s
+      failureLimit: {{ .Values.release.badMeasurementsAllowed }}
+      successCondition: len(result) == 0 || isNaN(result[0]) || result[0] <= {{ .Values.release.maxSeconds }}
+      provider:
+        prometheus:
+          address: {{ .Values.release.prometheus }}
+          query: |
+            histogram_quantile(0.95, sum by (le) (rate(http_request_duration_seconds_bucket{ {{- include "new.version" . -}} }[30s])))
