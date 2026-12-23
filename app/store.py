@@ -4,6 +4,7 @@ from uuid import uuid4
 
 import boto3
 from boto3.dynamodb.conditions import Attr, Key
+from botocore.config import Config
 from botocore.exceptions import ClientError
 
 from app.models import NEXT_STATUSES, DaySales, NewOrder, Order, Product, Status, Summary
@@ -11,6 +12,11 @@ from app.models import NEXT_STATUSES, DaySales, NewOrder, Order, Product, Status
 ORDER_LIST_LIMIT = 200
 LOW_STOCK = 5
 SUMMARY_DAYS = 7
+
+# The defaults wait up to 60 seconds four times. A few such requests block the whole app.
+QUICK_FAILURE = Config(
+    connect_timeout=1, read_timeout=2, retries={"mode": "standard", "total_max_attempts": 2}
+)
 
 # All orders share one partition of the by_date index, so they can be read newest first.
 ORDER_KIND = "order"
@@ -35,7 +41,7 @@ def failed_items(error: ClientError) -> list[int]:
 
 class Store:
     def __init__(self, orders_table: str, products_table: str, region: str) -> None:
-        dynamodb = boto3.resource("dynamodb", region_name=region)
+        dynamodb = boto3.resource("dynamodb", region_name=region, config=QUICK_FAILURE)
         self._client = dynamodb.meta.client
         self._orders = dynamodb.Table(orders_table)
         self._products = dynamodb.Table(products_table)
