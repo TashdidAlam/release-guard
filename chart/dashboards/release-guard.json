@@ -16,7 +16,7 @@
       "id": 1,
       "type": "stat",
       "title": "Release",
-      "description": "Paused is normal between two steps of a release.",
+      "description": "Paused is normal between two steps of a release. Abort means that the new version was rolled back.",
       "gridPos": {
         "x": 0,
         "y": 0,
