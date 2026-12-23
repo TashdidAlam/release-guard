@@ -43,7 +43,7 @@ jobs:
           echo "needed=$needed" | tee -a "$GITHUB_OUTPUT"
 
   rollback:
-    name: Rollback test${{ inputs.without_checks && ' without the checks' || '' }}
+    name: Rollback test
     needs: changes
     # A skipped job counts as passed. Without an answer from the first job the test has to run.
     if: ${{ !cancelled() && needs.changes.outputs.needed != 'false' }}
