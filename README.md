@@ -90,7 +90,7 @@ From the first step on, Prometheus is asked about the new version every 30 secon
 - **One bad result can be chance.** A check may fail twice during a release. The third time stops it.
 - **No traffic means no release.** Nobody can say if an unused version is good, so the old one comes back.
 
-After a rollback Git still names the bad version, and Argo CD and Argo Rollouts show *Degraded*. That is intended: users have the old version, and a person fixes or reverts the change in Git. The alert `RolloutDegraded` says so.
+After a rollback Git still names the bad version, and Argo CD and Argo Rollouts show *Degraded*. That is intended: users have the old version, and a person fixes or reverts the change in Git. The alert `RolloutDegraded` fires in Prometheus. It is not connected to mail or chat.
 
 The limits are `release` in [chart/values.yaml](chart/values.yaml), and the checks are in [chart/templates/checks.yaml](chart/templates/checks.yaml).
 
