@@ -1,0 +1,59 @@
+"""Stop a worker node, by default the one that holds the database."""
+
+import argparse
+
+from common import APP, REPLICAS, get, incident, main, pods, ready, ready_pods, run
+
+LABEL = '{{index .Config.Labels "io.x-k8s.kind.cluster"}}'
+
+
+def choose_node(with_database):
+    holds = pods("database")[0]["spec"]["nodeName"]
+    workers = [
+        node["metadata"]["name"]
+        for node in get("nodes")["items"]
+        if "node-role.kubernetes.io/control-plane" not in node["metadata"]["labels"]
+    ]
+    name = next(name for name in workers if (name == holds) == with_database)
+    if run("docker", "inspect", "--format", LABEL, name).strip() != "release-guard":
+        raise RuntimeError(f"{name} is not a node of the kind cluster release-guard")
+    return name
+
+
+def play(with_database):
+    node = choose_node(with_database)
+
+    def start_node():
+        run("docker", "start", node)
+
+    with incident(put_back=start_node) as watch:
+        here = [p["metadata"]["name"] for p in pods() if p["spec"]["nodeName"] == node]
+        kind = "with" if with_database else "without"
+        watch.broken(
+            f"Stopping {node}, the worker {kind} the database. App pods on it: {len(here)}"
+        )
+        run("docker", "stop", node)
+
+        def noticed():
+            state = "Ready" if ready(get("node", node)) else "NotReady"
+            return state == "NotReady", f"Kubernetes says the node is {state}"
+
+        watch.wait_for("Kubernetes to notice", 180, noticed)
+
+        def moved():
+            app = [p for p in ready_pods() if p["spec"]["nodeName"] != node]
+            database = pods("database")[0]
+            phase = "ready" if ready(database) else "not ready"
+            if "deletionTimestamp" in database["metadata"]:
+                phase += ", waits for its node to be deleted"
+            state = f"{len(app)} {APP} pods ready on the other worker, database {phase}"
+            return len(app) == REPLICAS, state
+
+        watch.wait_for("all app pods on the other worker", 600, moved)
+        watch.say(f"Starting {node} again")
+
+
+parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument("--without-database", action="store_true", help="stop the other worker")
+arguments = parser.parse_args()
+main(lambda: play(not arguments.without_database))
