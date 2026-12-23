@@ -23,9 +23,9 @@ def make_client(monkeypatch):
     monkeypatch.setenv("AWS_SECRET_ACCESS_KEY", "testing")
     monkeypatch.delenv("AWS_PROFILE", raising=False)
 
-    def build(chaos_enabled: bool = False, **kwargs) -> TestClient:
-        settings = Settings(**SETTINGS, chaos_enabled=chaos_enabled)
-        return TestClient(create_app(settings), **kwargs)
+    def build(chaos_enabled: bool = False, **faults) -> TestClient:
+        settings = Settings(**SETTINGS, chaos_enabled=chaos_enabled, **faults)
+        return TestClient(create_app(settings))
 
     with mock_aws():
         create_tables(

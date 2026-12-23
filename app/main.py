@@ -5,12 +5,14 @@ from pathlib import Path
 from typing import Annotated
 from uuid import UUID, uuid4
 
-from fastapi import FastAPI, HTTPException, Query, Request
+from fastapi import Depends, FastAPI, HTTPException, Query, Request, Response
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from app.config import Settings, load_settings
+from app.faults import fault_injector
 from app.logs import log, setup_logging
+from app.metrics import MONITORING_ROUTES, Metrics
 from app.models import NewOrder, Order, Product, Restock, Sku, StatusChange, Summary
 from app.samples import SAMPLE_PRODUCTS
 from app.store import ConflictError, NotFoundError, Store
@@ -39,7 +41,14 @@ async def lifespan(_: FastAPI):
 def create_app(settings: Settings | None = None) -> FastAPI:
     settings = settings or load_settings()
     store = Store(settings.orders_table, settings.products_table, settings.region)
-    app = FastAPI(title="Order desk", docs_url=None, redoc_url=None, lifespan=lifespan)
+    metrics = Metrics()
+    app = FastAPI(
+        title="Order desk",
+        docs_url=None,
+        redoc_url=None,
+        lifespan=lifespan,
+        dependencies=[Depends(fault_injector(settings))],
+    )
     app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
 
     @app.middleware("http")
@@ -54,16 +63,18 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         response.headers.update(SECURITY_HEADERS)
         response.headers["X-Request-ID"] = request_id
 
-        # The route template keeps user input out of the logs.
+        # The route template keeps user input out of the logs and metrics.
         route = getattr(request.scope.get("route"), "path", "unmatched")
-        if route != "/health":
+        if route not in MONITORING_ROUTES:
+            seconds = time.perf_counter() - started
+            metrics.record(request.method, route, response.status_code, seconds)
             log(
                 "request",
                 request_id=request_id,
                 method=request.method,
                 route=route,
                 status=response.status_code,
-                duration_ms=round((time.perf_counter() - started) * 1000, 1),
+                duration_ms=round(seconds * 1000, 1),
             )
         return response
 
@@ -82,6 +93,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @app.get("/health")
     def health() -> dict[str, str]:
         return {"status": "ok"}
+
+    @app.get("/metrics", include_in_schema=False)
+    def read_metrics() -> Response:
+        return metrics.response()
 
     @app.get("/version")
     def version() -> dict[str, str]:

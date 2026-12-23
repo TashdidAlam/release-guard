@@ -1,11 +1,12 @@
 [project]
-name = "platform-app"
+name = "release-guard"
 version = "0.1.0"
-description = "Orders API used to demonstrate a DevSecOps pipeline on AWS"
+description = "Order desk that is released in steps and rolled back when a version is bad"
 requires-python = ">=3.14"
 dependencies = [
     "boto3>=1.45.6",
     "fastapi>=0.168.4",
+    "prometheus-client>=0.27.0",
     "uvicorn>=0.58.0",
 ]
 
@@ -31,4 +32,5 @@ line-length = 100
 select = ["E", "F", "I", "B", "UP", "S"]
 
 [tool.ruff.lint.per-file-ignores]
+"app/faults.py" = ["S311"]
 "tests/*" = ["S101"]

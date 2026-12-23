@@ -1,6 +1,6 @@
 x-app: &app
   build: .
-  image: platform-app:local
+  image: release-guard:local
   environment: &env
     APP_ENV: local
     AWS_REGION: us-east-1
@@ -10,6 +10,9 @@ x-app: &app
     ORDERS_TABLE: orders-local
     PRODUCTS_TABLE: orders-local-products
     CHAOS_ENABLED: "true"
+    FAULT_ERROR_RATE: ${FAULT_ERROR_RATE:-0}
+    FAULT_SLOW_RATE: ${FAULT_SLOW_RATE:-0}
+    FAULT_SLOW_SECONDS: ${FAULT_SLOW_SECONDS:-1}
 
 services:
   dynamodb:
