@@ -1,0 +1,23 @@
+image:
+  repository: ghcr.io/tashdidalam/release-guard
+  # Commit SHA of the version to run.
+  tag: c6e33c69882f04c5d153dcb2d02e5d5377f9fef3
+
+replicas: 5
+
+# Break a share of the requests on purpose, from 0 to 1.
+faults:
+  errorRate: 0
+  slowRate: 0
+  slowSeconds: 1
+
+resources:
+  requests: { cpu: 50m, memory: 96Mi }
+  limits: { memory: 192Mi }
+
+database:
+  image: amazon/dynamodb-local:3.3.2@sha256:6ada631ec7aa5fc83446855eb17233e3dad184fec47477e8140c6c569cfe0c86
+  storage: 1Gi
+  resources:
+    requests: { cpu: 50m, memory: 256Mi }
+    limits: { memory: 512Mi }

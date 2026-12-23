@@ -24,7 +24,8 @@
         "strict_required_status_checks_policy": true,
         "required_status_checks": [
           { "context": "Unit tests" },
-          { "context": "Secret scan" }
+          { "context": "Secret scan" },
+          { "context": "Chart" }
         ]
       }
     }
