@@ -1,6 +1,6 @@
 # 1. A deleted app pod
 
-**Result:** users noticed nothing. Kubernetes replaced the pod in 6 to 13 seconds.
+**Result:** users noticed nothing. Kubernetes replaced the pod in 6 to 18 seconds.
 
 ## What we broke
 
@@ -8,7 +8,7 @@ We deleted one of the five running app pods with `kubectl delete pod`, while k6 
 
 ## What users noticed
 
-Nothing. In three runs, none of the 3,081 requests failed.
+Nothing. In four runs, none of the 4,830 requests failed.
 
 ## How we saw it
 
@@ -17,7 +17,7 @@ Only in the list of pods. No alert fired, and none should: the app never had few
 | Time | |
 |---|---|
 | 0:00 | Pod deleted. It gets no new requests, but finishes the ones it has |
-| 0:06 | The new pod is ready, five of five again. In the slowest run it took until 0:13 |
+| 0:06 | The new pod is ready, five of five again. In the slowest run it took until 0:18 |
 
 ## How it was fixed
 
