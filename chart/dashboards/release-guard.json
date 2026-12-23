@@ -565,7 +565,7 @@
         "x": 0,
         "y": 20,
         "w": 12,
-        "h": 6
+        "h": 8
       },
       "datasource": {
         "type": "prometheus",
@@ -703,13 +703,13 @@
     {
       "id": 10,
       "type": "timeseries",
-      "title": "Error budget used",
+      "title": "Error budget used over time",
       "description": "Each point looks back over the selected time range.",
       "gridPos": {
         "x": 12,
         "y": 20,
         "w": 12,
-        "h": 6
+        "h": 8
       },
       "datasource": {
         "type": "prometheus",
