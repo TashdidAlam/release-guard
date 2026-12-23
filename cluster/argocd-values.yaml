@@ -1,0 +1,7 @@
+# Parts of Argo CD that this project doesn't use.
+dex:
+  enabled: false
+notifications:
+  enabled: false
+applicationSet:
+  replicas: 0
