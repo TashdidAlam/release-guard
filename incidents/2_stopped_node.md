@@ -1,0 +1,52 @@
+# 2. A stopped node
+
+**Result:** it depends on the node. Without the database, the shop recovered by itself. With it, most requests failed until the node was back.
+
+## What we broke
+
+We stopped one of the two worker nodes with `docker stop`, like a computer that loses power. We did it twice, because the volume of the database belongs to one worker:
+
+- **`release-guard-worker`** ran the database and two of the five app pods.
+- **`release-guard-worker2`** ran two app pods and no database.
+
+## What users noticed
+
+| | Worker without the database | Worker with the database |
+|---|---|---|
+| Failed requests | 1,388 of 19,323 (7%) | 14,760 of 20,267 (73%) |
+| Last failed request | 2:43, while the node was still off | 6:28, after the node was back |
+| First alert | `PodsNotAnswering` after 0:59 | `PodsNotAnswering` and `RequestsFailing` after 1:09 |
+
+FIXME-MINUTES
+
+## How we saw it
+
+Both runs went through the same steps:
+
+| Time | |
+|---|---|
+| 0:00 | Node stopped. Its app pods are gone, but still get requests |
+| 0:49 | Kubernetes calls the node *NotReady* and sends no more requests to its pods |
+| 1:00 | Alert |
+| 5:50 | Kubernetes gives up on the pods and starts new ones on the other worker |
+| 6:03 | Five of five app pods are ready, and the script starts the node again |
+
+We expected all pods to move to the other worker. The app pods did, but only after five minutes. **The database never moved.** Its volume is a folder on the stopped node. Kubernetes also can't know if the old pod is really dead, so it doesn't start a second one that could write to the same data.
+
+In the very first run, before the changes below, the shop was worse off without its database: FIXME-BASELINE
+
+## How it was fixed
+
+We started the node again. The database was ready about 25 seconds later, and the products were still there.
+
+One thing stayed wrong without any message: all five app pods were on one worker now, because Kubernetes doesn't move running pods. The next stopped node could have taken all of them. The script restarts the pods one by one, and they spread over both workers again.
+
+## What we changed afterwards
+
+- **The alert `PodsNotAnswering`** in [monitoring.yaml](../chart/templates/monitoring.yaml). The usual Kubernetes alerts for a missing node wait 15 minutes.
+- **Short time limits for the database**, from [failure 4](4_blocked_database.md). Now the pages without data keep working.
+- **Prometheus and k6 run on the control plane node.** Before, Prometheus could be on the stopped worker, and nobody would have measured anything.
+
+**What we did not change:** the database is still one copy on one node. A real setup needs a database with several copies, or a volume that can move, such as a network disk.
+
+Repeat it with `uv run incidents/2_stopped_node.py`, and add `--without-database` for the other worker. Argo CD keeps running, because a stopped node is not a change to anything in Git.

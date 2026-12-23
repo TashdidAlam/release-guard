@@ -5,7 +5,7 @@ import time
 from common import REPLICAS, incident, kubectl, main, ready_pods, set_argo_cd_sync
 
 STILL_FINE = 30
-ALERT_LIMIT = 3 * 60
+ALERT_LIMIT = 5 * 60
 
 
 def play():

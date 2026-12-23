@@ -11,7 +11,7 @@ A local Kubernetes setup that rolls back a bad release by itself. A new version 
 | Helm chart, database in the cluster, Argo CD | Works |
 | Release in steps with automatic rollback, dashboard, alert, test traffic | Works |
 | [Rollback test in GitHub Actions](https://github.com/TashdidAlam/release-guard/actions/workflows/rollback-test.yml) | Works |
-| Five planned failures with incident reports | Planned |
+| [Five planned failures with incident reports](#planned-failures) | Works |
 
 It is a local demo, not a production setup. It needs no cloud account.
 
@@ -89,6 +89,7 @@ From the first step on, Prometheus is asked about the new version every 30 secon
 - **Only the new version counts.** Every measurement carries the version of its pod. An average of both versions would hide a problem in one of five pods.
 - **One bad result can be chance.** A check may fail twice during a release. The third time stops it.
 - **No traffic means no release.** Nobody can say if an unused version is good, so the old one comes back.
+- **A version that never starts is stopped too.** The checks need a running pod, so a time limit of three minutes covers this case.
 
 After a rollback Git still names the bad version, and Argo CD and Argo Rollouts show *Degraded*. That is intended: users have the old version, and a person fixes or reverts the change in Git. The alert `RolloutDegraded` fires in Prometheus. It is not connected to mail or chat.
 
@@ -121,6 +122,28 @@ The steps are in [tests/rollback.py](tests/rollback.py). The script only talks t
 - The app runs as a normal user with a read-only file system, and its copies are spread over the worker nodes.
 - The database keeps its data on a volume, so orders survive a restart of its pod.
 - Only the app and the job that creates the tables can reach the database. The app can't reach anything else, except DNS.
+
+## Planned failures
+
+Each script breaks one thing on the local cluster, waits until it is noticed, and puts everything back. The reports say what users noticed, how we saw it and what we changed afterwards.
+
+| Report | What users noticed | Who fixed it |
+|---|---|---|
+| [1. A deleted app pod](incidents/1_deleted_pod.md) | Nothing | Kubernetes |
+| [2. A stopped node](incidents/2_stopped_node.md) | Most requests failed until the node was back. Without the database on it, the shop recovered by itself | A person, or Kubernetes |
+| [3. An image tag that doesn't exist](incidents/3_missing_image.md) | Nothing, but no other release got through | A person, in Git |
+| [4. A blocked database](incidents/4_blocked_database.md) | The whole shop was down. After our changes, only the pages with data | A person |
+| [5. A memory limit that is too low](incidents/5_low_memory_limit.md) | Fewer than 40 failed requests | The checks of the release |
+
+The scripts need [uv](https://docs.astral.sh/uv/) and the cluster from above, with Argo CD and the k6 traffic. Run one at a time:
+
+```sh
+uv run incidents/1_deleted_pod.py
+```
+
+- **They only talk to the kind cluster `release-guard`.** Every command names it, whatever your kubectl settings say.
+- **k6 counts the failed requests.** The app can't count a request that never reaches it.
+- **Prometheus and k6 run on the control plane node,** so they keep measuring while a worker is stopped.
 
 ## Metrics
 

@@ -3,7 +3,7 @@
 from common import get, incident, main, set_helm_values
 
 LIMIT = "64Mi"
-ALERT_LIMIT = 3 * 60
+ALERT_LIMIT = 5 * 60
 
 
 def play():

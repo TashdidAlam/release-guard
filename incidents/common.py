@@ -7,7 +7,6 @@ import threading
 import time
 from contextlib import contextmanager
 from datetime import datetime
-from urllib.parse import quote
 
 CLUSTER = "kind-release-guard"
 APP = "order-desk"
@@ -33,13 +32,10 @@ def get(*args, namespace=APP):
     return json.loads(kubectl("get", *args, "--output", "json", namespace=namespace))
 
 
-def ask_prometheus(path):
-    base = "/api/v1/namespaces/monitoring/services/prometheus-operated:9090/proxy/api/v1"
-    return json.loads(kubectl("get", "--raw", f"{base}/{path}"))["data"]
-
-
-def query(text):
-    return ask_prometheus(f"query?query={quote(text)}")["result"]
+def firing_alerts():
+    path = "/api/v1/namespaces/monitoring/services/prometheus-operated:9090/proxy/api/v1/alerts"
+    alerts = json.loads(kubectl("get", "--raw", path))["data"]["alerts"]
+    return {alert["labels"]["alertname"] for alert in alerts if alert["state"] == "firing"}
 
 
 def clock(seconds):
@@ -97,8 +93,7 @@ class Incident:
             self._stop.wait(pause)
 
     def _read_traffic(self):
-        name = self._k6
-        path = f"/api/v1/namespaces/traffic/pods/{name}:6565/proxy/v1/metrics"
+        path = f"/api/v1/namespaces/traffic/pods/{self._k6}:6565/proxy/v1/metrics"
         found = {}
         for metric in json.loads(kubectl("get", "--raw", path))["data"]:
             found[metric["id"]] = metric["attributes"]["sample"]
@@ -110,11 +105,9 @@ class Incident:
         self.samples.append((time.time(), requests, failed, unsent))
 
     def _read_alerts(self):
-        firing = {
-            alert["labels"]["alertname"]
-            for alert in ask_prometheus("alerts")["alerts"]
-            if alert["state"] == "firing"
-        }
+        firing = firing_alerts()
+        # An old alert counts again once it has stopped.
+        self.known_alerts &= firing
         for name in firing - self.known_alerts - self.alerts.keys():
             self.alerts[name] = time.time()
             self.say(f"Alert {name} fires")
@@ -146,9 +139,11 @@ class Incident:
     def _healthy(self):
         phase = get("rollout", APP).get("status", {}).get("phase")
         ready_count = len(ready_pods())
-        nodes = [node["metadata"]["name"] for node in get("nodes")["items"] if not ready(node)]
-        if nodes or not ready_pods("database"):
-            return False, f"{ready_count} pods ready, database or {nodes or 'its node'} not ready"
+        missing = [node["metadata"]["name"] for node in get("nodes")["items"] if not ready(node)]
+        if not ready_pods("database"):
+            missing.append("database")
+        if missing:
+            return False, f"{ready_count} pods ready, not ready: {', '.join(missing)}"
         app = get("application", APP, namespace="argocd")["status"]
         sync, health = app["sync"]["status"], app["health"]["status"]
         # An old sync can still hang while the app already looks fine.
@@ -167,21 +162,19 @@ class Incident:
         first, last = recent[0], recent[-1]
         rate = (last[1] - first[1]) / (last[0] - first[0])
         bad = last[2] - first[2] + last[3] - first[3]
-        return not bad and rate > 40, "good traffic" if not bad else "requests still fail"
+        if bad:
+            return False, "requests still fail"
+        return rate > 40, f"{rate:.0f} requests per second, none failed"
 
     def begin(self):
         self.wait_for("a healthy app", 900, self._healthy)
         k6 = [pod for pod in get("pods", namespace="traffic")["items"] if ready(pod)]
         self._k6 = k6[0]["metadata"]["name"]
-        self.known_alerts = {
-            alert["labels"]["alertname"]
-            for alert in ask_prometheus("alerts")["alerts"]
-            if alert["state"] == "firing"
-        }
+        self.known_alerts = firing_alerts()
         for thread in self._threads:
             thread.start()
         self.wait_for(f"{QUIET} seconds without a failed request", 180, self._quiet)
-        self.say(f"Alerts that fired before: {', '.join(sorted(self.known_alerts))}")
+        self.say(f"Alerts that already fire: {', '.join(sorted(self.known_alerts))}")
 
     def wait_for_alert(self, limit):
         def fired():
@@ -214,7 +207,11 @@ class Incident:
         print(f"| Not sent, because too many others were still waiting | {unsent:,} |")
         steps = list(zip(after, after[1:], strict=False))
         bad = [new[0] for old, new in steps if new[2] + new[3] > old[2] + old[3]]
+        minutes = [0] * (int(after[-1][0] - self.start) // 60 + 1)
+        for old, new in steps:
+            minutes[int(new[0] - self.start) // 60] += new[2] + new[3] - old[2] - old[3]
         if bad:
+            print(f"| Failed or not sent, per minute | {', '.join(map(str, minutes))} |")
             print(f"| First failure seen | {clock(bad[0] - self.start)} |")
             print(f"| Last failure seen | {clock(bad[-1] - self.start)} |")
         for name, at in sorted(self.alerts.items(), key=lambda item: item[1]):
