@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Order desk</title>
+    <link rel="icon" href="/static/icon.svg" type="image/svg+xml">
+    <link rel="stylesheet" href="/static/style.css">
+    <script type="module" src="/static/app.js"></script>
+  </head>
+  <body>
+    <aside>
+      <a class="brand" href="#today"><img src="/static/icon.svg" alt="" width="28" height="28">Order desk</a>
+      <nav aria-label="Main">
+        <a href="#today">Today</a>
+        <a href="#orders">Orders</a>
+        <a href="#products">Products</a>
+      </nav>
+      <p id="version"></p>
+    </aside>
+
+    <main>
+      <section id="today" hidden>
+        <header>
+          <h1>Today</h1>
+          <button class="primary" data-action="new-order">New order</button>
+        </header>
+        <dl id="figures"></dl>
+        <div class="split">
+          <section>
+            <h2>Sales, last 7 days</h2>
+            <ol id="chart"></ol>
+          </section>
+          <section>
+            <h2>Low stock</h2>
+            <ul id="low-stock"></ul>
+          </section>
+        </div>
+      </section>
+
+      <section id="orders" hidden>
+        <header>
+          <h1>Orders</h1>
+          <button class="primary" data-action="new-order">New order</button>
+        </header>
+        <div class="filters">
+          <input id="order-search" type="search" placeholder="Customer or order number" aria-label="Search orders">
+          <div id="status-filter" role="group" aria-label="Filter by status"></div>
+        </div>
+        <table>
+          <thead>
+            <tr><th>Order</th><th>Customer</th><th class="wide">Items</th><th class="wide">Placed</th><th>Status</th><th class="number">Total</th></tr>
+          </thead>
+          <tbody id="order-rows"></tbody>
+        </table>
+        <p id="orders-empty" class="empty" hidden></p>
+      </section>
+
+      <section id="products" hidden>
+        <header>
+          <h1>Products</h1>
+          <button class="primary" data-action="new-product">New product</button>
+        </header>
+        <table>
+          <thead>
+            <tr><th>Product</th><th class="wide">SKU</th><th class="number">Price</th><th class="number">In stock</th><th><span class="sr-only">Actions</span></th></tr>
+          </thead>
+          <tbody id="product-rows"></tbody>
+        </table>
+        <div id="products-empty" class="empty" hidden>
+          <p>The catalogue is empty.</p>
+          <button data-action="samples">Add sample products</button>
+        </div>
+      </section>
+    </main>
+
+    <dialog id="order-dialog" aria-labelledby="order-dialog-title">
+      <form id="order-form">
+        <h2 id="order-dialog-title">New order</h2>
+        <label>Customer <input name="customer" maxlength="80" autocomplete="off" required></label>
+        <fieldset>
+          <legend>Items</legend>
+          <div id="lines"></div>
+          <button type="button" data-action="add-line">Add item</button>
+        </fieldset>
+        <p class="error" role="alert"></p>
+        <footer>
+          <output id="order-total"></output>
+          <button type="button" data-action="close">Cancel</button>
+          <button class="primary">Place order</button>
+        </footer>
+      </form>
+    </dialog>
+
+    <dialog id="product-dialog" aria-labelledby="product-dialog-title">
+      <form id="product-form">
+        <h2 id="product-dialog-title">New product</h2>
+        <label>Name <input name="name" maxlength="80" autocomplete="off" required></label>
+        <label>SKU <input name="id" pattern="[A-Za-z0-9\-]{3,20}" title="3 to 20 letters, digits or dashes" autocomplete="off" required></label>
+        <div class="pair">
+          <label>Price (USD) <input name="price" type="number" min="0.01" max="100000" step="0.01" required></label>
+          <label>In stock <input name="stock" type="number" min="0" max="100000" value="0" required></label>
+        </div>
+        <p class="error" role="alert"></p>
+        <footer>
+          <button type="button" data-action="close">Cancel</button>
+          <button class="primary">Add product</button>
+        </footer>
+      </form>
+    </dialog>
+
+    <dialog id="detail-dialog" aria-labelledby="detail-title"><div id="detail"></div></dialog>
+    <p id="toast" role="status"></p>
+  </body>
+</html>
