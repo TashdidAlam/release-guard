@@ -22,3 +22,8 @@ prometheus:
     # Also read ServiceMonitors and rules that come from other charts.
     serviceMonitorSelectorNilUsesHelmValues: false
     ruleSelectorNilUsesHelmValues: false
+    # Not on a worker, so it can still measure when a worker stops.
+    nodeSelector:
+      node-role.kubernetes.io/control-plane: ""
+    tolerations:
+      - { key: node-role.kubernetes.io/control-plane, effect: NoSchedule }
