@@ -11,6 +11,19 @@ faults:
   slowRate: 0
   slowSeconds: 1
 
+release:
+  # Percent of the pods that run the new version, with a pause after each step.
+  shares: [20, 40, 60]
+  pause: 2m
+  # Every 30 seconds the new version is measured. One more bad result than allowed stops the release.
+  badMeasurementsAllowed: 2
+  maxErrorShare: 0.05
+  # Limit for the slowest 5% of the requests. It has to be a bucket in app/metrics.py.
+  maxSeconds: 0.5
+  # Requests to the new version in 30 seconds.
+  minRequests: 100
+  prometheus: http://prometheus-operated.monitoring:9090
+
 resources:
   requests: { cpu: 50m, memory: 96Mi }
   limits: { memory: 192Mi }

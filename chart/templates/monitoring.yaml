@@ -1,0 +1,48 @@
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: order-desk
+  labels:
+    {{- include "labels" . | nindent 4 }}
+spec:
+  selector:
+    matchLabels: { app: order-desk }
+  endpoints:
+    - port: http
+      interval: 5s
+      relabelings:
+        - sourceLabels: [__meta_kubernetes_pod_label_rollouts_pod_template_hash]
+          targetLabel: version
+---
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: order-desk
+  labels:
+    {{- include "labels" . | nindent 4 }}
+spec:
+  groups:
+    - name: releases
+      rules:
+        # The metric has no phase "Degraded". These four together mean the same.
+        - alert: RolloutDegraded
+          expr: rollout_info{exported_namespace="{{ .Release.Namespace }}", phase=~"Abort|Timeout|Error|InvalidSpec"} == 1
+          for: 30s
+          labels:
+            severity: warning
+          annotations:
+            summary: The last release of {{ `{{ $labels.name }}` }} failed
+            description: >-
+              Git asks for a version that the cluster doesn't run.
+              Fix or revert the change in Git.
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: release-dashboard
+  labels:
+    grafana_dashboard: "1"
+    {{- include "labels" . | nindent 4 }}
+data:
+  release-guard.json: |
+    {{- .Files.Get "dashboards/release-guard.json" | mustFromJson | toPrettyJson | nindent 4 }}

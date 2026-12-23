@@ -54,8 +54,12 @@ jobs:
       - run: helm lint --strict chart
       - name: Validate against the Kubernetes schemas
         shell: bash
-        run: >
-          helm template order-desk chart |
-          docker run --rm --interactive
-          ghcr.io/yannh/kubeconform:v0.8.0@sha256:faffaf43f95aa6425306e1ab8d6fcad72acb9049158f38e574c085ea1ec0f64e
-          -strict -summary -kubernetes-version 1.37.0 -
+        env:
+          # Schemas of the resource types that Argo Rollouts and Prometheus add.
+          CRD_SCHEMAS: https://raw.githubusercontent.com/datreeio/CRDs-catalog/949aa8790a8382b195262b7b0655f7c91989fb62/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json
+        run: |
+          { helm template order-desk chart; echo ---; kubectl kustomize traffic; } |
+            docker run --rm --interactive \
+              ghcr.io/yannh/kubeconform:v0.8.0@sha256:faffaf43f95aa6425306e1ab8d6fcad72acb9049158f38e574c085ea1ec0f64e \
+              -strict -summary -kubernetes-version 1.37.0 \
+              -schema-location default -schema-location "$CRD_SCHEMAS" -
