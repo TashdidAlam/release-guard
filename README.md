@@ -2,7 +2,7 @@
 
 A local Kubernetes setup that rolls back a bad release by itself. A new version of the app gets a small share of the traffic, Prometheus measures its errors and speed, and the release continues or goes back.
 
-**Status:** in progress. On a local cluster, a bad version from Git is rolled back without anybody touching it. The same test in GitHub Actions is planned.
+**Status:** in progress. On a local cluster, a bad version from Git is rolled back without anybody touching it. GitHub Actions [tests this](#the-rollback-test) on a fresh cluster.
 
 | Part | Status |
 |---|---|
@@ -10,7 +10,7 @@ A local Kubernetes setup that rolls back a bad release by itself. A new version 
 | Pull request checks | Works |
 | Helm chart, database in the cluster, Argo CD | Works |
 | Release in steps with automatic rollback, dashboard, alert, test traffic | Works |
-| Rollback test in GitHub Actions | Planned |
+| [Rollback test in GitHub Actions](https://github.com/TashdidAlam/release-guard/actions/workflows/rollback-test.yml) | Works |
 | Five planned failures with incident reports | Planned |
 
 It is a local demo, not a production setup. It needs no cloud account.
@@ -94,6 +94,28 @@ After a rollback Git still names the bad version, and Argo CD and Argo Rollouts 
 
 The limits are `release` in [chart/values.yaml](chart/values.yaml), and the checks are in [chart/templates/checks.yaml](chart/templates/checks.yaml).
 
+### The rollback test
+
+The [Rollback test workflow](https://github.com/TashdidAlam/release-guard/actions/workflows/rollback-test.yml) runs on every pull request that changes the app, the chart, the traffic or the cluster. It takes about 20 minutes and prints its measurements on the page of the run.
+
+1. It creates a kind cluster with Prometheus and Argo Rollouts, installs the published image from [chart/values.yaml](chart/values.yaml) and starts the k6 traffic. Argo CD is not part of the test.
+2. It builds the app of the pull request and releases it as a good version. It has to reach all pods.
+3. It releases the same app with 20% errors, and then with 20% slow requests. Both have to be rolled back by the check for errors or speed. A timeout or a pod that doesn't start doesn't count.
+
+**Does the test notice a missing rollback?** Start the workflow with **Run workflow** and tick the option that removes the checks. Nothing stops the version with errors then, and the run has to be red.
+
+These numbers come from one run of each kind, on 23 December 2026. They cover the first 10 minutes of the release with errors, at 50 requests per second, and count both versions together:
+
+| | With the checks | Without them |
+|---|---|---|
+| Version with errors | Rolled back 1:45 after its first pod was ready | On all pods after 6:23 |
+| Failed requests | 195 of 29,898 (0.65%) | 3,757 of 29,832 (12.59%) |
+| Error budget used, if 1% may fail | 65% | 1259% |
+
+With the checks the damage ends at about 200 failed requests. Without them every fifth request keeps failing until a person steps in. The share of the budget depends on the time range, so it only means something together with the 10 minutes.
+
+The steps are in [tests/rollback.py](tests/rollback.py). The script only talks to the kind cluster `release-guard`.
+
 ### What the chart sets up
 
 - The app runs as a normal user with a read-only file system, and its copies are spread over the worker nodes.
@@ -146,5 +168,6 @@ uv run pytest
 | Unit tests | pytest, Ruff | Any failed test or lint error |
 | Secret scan | Gitleaks | Any secret in the Git history |
 | Chart | Helm, kubeconform | A chart that doesn't render or doesn't match the schemas of Kubernetes 1.37, Argo Rollouts and Prometheus |
+| Rollback test | kind, k6, Argo Rollouts | Nothing. It shows a red mark, but the merge rules don't require it, because it doesn't run on every pull request |
 
 The merge rules are in [.github/rulesets/main.json](.github/rulesets/main.json). Actions are pinned to a commit SHA, and Dependabot proposes the updates.
