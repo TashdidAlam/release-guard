@@ -16,7 +16,7 @@ metadata:
 spec:
   backoffLimit: 6
   # Argo CD ignores new commits until the job ends, so a job that can't start must give up.
-  activeDeadlineSeconds: 180
+  activeDeadlineSeconds: {{ .Values.release.startLimitSeconds }}
   template:
     metadata:
       labels:

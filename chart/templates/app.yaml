@@ -9,6 +9,9 @@ metadata:
     argocd.argoproj.io/sync-wave: "2"
 spec:
   replicas: {{ .Values.replicas }}
+  # The checks need a running pod. A version that never starts is stopped by this limit.
+  progressDeadlineSeconds: {{ .Values.release.startLimitSeconds }}
+  progressDeadlineAbort: true
   selector:
     matchLabels: { app: order-desk }
   strategy:

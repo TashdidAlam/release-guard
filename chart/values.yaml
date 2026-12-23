@@ -17,6 +17,8 @@ release:
   # Percent of the pods that run the new version, with a pause after each step.
   shares: [20, 40, 60]
   pause: 2m
+  # A new version has to start within this time.
+  startLimitSeconds: 180
   # Every 30 seconds the new version is measured. One more bad result than allowed stops the release.
   badMeasurementsAllowed: 2
   maxErrorShare: 0.05
