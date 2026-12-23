@@ -16,5 +16,9 @@ spec:
     automated:
       prune: true
       selfHeal: true
+    # By default Argo CD tries the same failed version five more times, and a fix has to wait.
+    retry:
+      limit: 1
+      refresh: true
     syncOptions:
       - CreateNamespace=true

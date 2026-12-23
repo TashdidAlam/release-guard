@@ -35,15 +35,16 @@ spec:
             description: >-
               Git asks for a version that the cluster doesn't run.
               Fix or revert the change in Git.
-        # The job runs before the app, so a release that breaks it never reaches the app.
-        - alert: TablesJobFailed
-          expr: kube_job_failed{namespace="{{ .Release.Namespace }}", job_name="create-tables"} == 1
+        # The job runs before the app and needs seconds. While it hangs, the app is not released.
+        - alert: TablesJobStuck
+          expr: kube_job_status_active{namespace="{{ .Release.Namespace }}", job_name="create-tables"} > 0
+          for: 1m
           labels:
             severity: warning
           annotations:
-            summary: The last release stopped before it reached the app
+            summary: The release waits for the job create-tables
             description: >-
-              The job create-tables failed. Fix or revert the change in Git.
+              Look at the pod of the job. Fix or revert the change in Git.
     - name: traffic
       rules:
         - alert: RequestsFailing
