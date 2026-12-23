@@ -4,19 +4,6 @@ run-name: ${{ inputs.without_checks && 'Rollback test without the checks, must f
 on:
   pull_request:
     branches: [main]
-    paths:
-      - app/**
-      - scripts/**
-      - Dockerfile
-      - .dockerignore
-      - pyproject.toml
-      - uv.lock
-      - chart/**
-      - traffic/**
-      - cluster/**
-      - "!cluster/argocd-*"
-      - tests/rollback.py
-      - .github/workflows/rollback-test.yml
   workflow_dispatch:
     inputs:
       without_checks:
@@ -32,8 +19,34 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  changes:
+    name: Is the rollback test needed?
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      needed: ${{ steps.compare.outputs.needed }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Compare with the target branch
+        id: compare
+        run: |
+          needed=true
+          if [ "$GITHUB_EVENT_NAME" != workflow_dispatch ] && git diff --quiet HEAD^1 HEAD -- \
+            app scripts Dockerfile .dockerignore pyproject.toml uv.lock chart traffic \
+            cluster ':!cluster/argocd-*' tests/rollback.py .github/workflows/rollback-test.yml
+          then
+            needed=false
+          fi
+          echo "needed=$needed" | tee -a "$GITHUB_OUTPUT"
+
   rollback:
     name: Rollback test${{ inputs.without_checks && ' without the checks' || '' }}
+    needs: changes
+    # A skipped job counts as passed. Without an answer from the first job the test has to run.
+    if: ${{ !cancelled() && needs.changes.outputs.needed != 'false' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     env:
