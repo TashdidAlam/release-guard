@@ -25,7 +25,8 @@
         "required_status_checks": [
           { "context": "Unit tests" },
           { "context": "Secret scan" },
-          { "context": "Chart" }
+          { "context": "Chart" },
+          { "context": "Rollback test" }
         ]
       }
     }

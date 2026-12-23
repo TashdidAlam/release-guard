@@ -96,7 +96,7 @@ The limits are `release` in [chart/values.yaml](chart/values.yaml), and the chec
 
 ### The rollback test
 
-The [Rollback test workflow](https://github.com/TashdidAlam/release-guard/actions/workflows/rollback-test.yml) runs on every pull request that changes the app, the chart, the traffic or the cluster. It takes about 20 minutes and prints its measurements on the page of the run.
+The [Rollback test workflow](https://github.com/TashdidAlam/release-guard/actions/workflows/rollback-test.yml) starts on every pull request. A small job first looks at the changed files, and the test only runs if the app, the chart, the traffic, the cluster or the test itself changed. It takes about 20 minutes and prints its measurements on the page of the run.
 
 1. It creates a kind cluster with Prometheus and Argo Rollouts, installs the published image from [chart/values.yaml](chart/values.yaml) and starts the k6 traffic. Argo CD is not part of the test.
 2. It builds the app of the pull request and releases it as a good version. It has to reach all pods.
@@ -168,6 +168,6 @@ uv run pytest
 | Unit tests | pytest, Ruff | Any failed test or lint error |
 | Secret scan | Gitleaks | Any secret in the Git history |
 | Chart | Helm, kubeconform | A chart that doesn't render or doesn't match the schemas of Kubernetes 1.37, Argo Rollouts and Prometheus |
-| Rollback test | kind, k6, Argo Rollouts | Nothing. It shows a red mark, but the merge rules don't require it, because it doesn't run on every pull request |
+| Rollback test | kind, k6, Argo Rollouts | A good version that doesn't reach all pods, or a bad one that isn't rolled back |
 
 The merge rules are in [.github/rulesets/main.json](.github/rulesets/main.json). Actions are pinned to a commit SHA, and Dependabot proposes the updates.
