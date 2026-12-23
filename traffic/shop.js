@@ -29,5 +29,6 @@ export function setup() {
 }
 
 export default function () {
-  http.get(shop + pages[Math.floor(Math.random() * pages.length)]);
+  const page = pages[Math.floor(Math.random() * pages.length)];
+  http.get(shop + page, { timeout: "5s" });
 }

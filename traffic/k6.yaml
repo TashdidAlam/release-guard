@@ -15,6 +15,11 @@ spec:
       labels: { app: k6 }
     spec:
       automountServiceAccountToken: false
+      # Not on a worker, so the traffic goes on when a worker stops.
+      nodeSelector:
+        node-role.kubernetes.io/control-plane: ""
+      tolerations:
+        - { key: node-role.kubernetes.io/control-plane, effect: NoSchedule }
       securityContext:
         runAsNonRoot: true
         runAsUser: 12345
@@ -22,7 +27,7 @@ spec:
       containers:
         - name: k6
           image: grafana/k6:2.4.0@sha256:d41bb79cd8de5a7ad619b53570e3712633e8bff0937010a5c6c57a4747e7a276
-          args: [run, --quiet, --no-usage-report, /scripts/shop.js]
+          args: [run, --quiet, --no-usage-report, "--address=0.0.0.0:6565", /scripts/shop.js]
           env:
             - { name: SHOP_URL, value: "http://order-desk.order-desk" }
             - { name: REQUESTS_PER_SECOND, value: "50" }

@@ -24,9 +24,10 @@ spec:
   groups:
     - name: releases
       rules:
-        # The metric has no phase "Degraded". These four together mean the same.
+        # The metric has no phase "Degraded". "Timeout" is not a failed release here: with
+        # progressDeadlineAbort that is "Abort", and "Timeout" means that running pods are missing.
         - alert: RolloutDegraded
-          expr: rollout_info{exported_namespace="{{ .Release.Namespace }}", phase=~"Abort|Timeout|Error|InvalidSpec"} == 1
+          expr: rollout_info{exported_namespace="{{ .Release.Namespace }}", phase=~"Abort|Error|InvalidSpec"} == 1
           for: 30s
           labels:
             severity: warning
@@ -35,6 +36,42 @@ spec:
             description: >-
               Git asks for a version that the cluster doesn't run.
               Fix or revert the change in Git.
+        # The job runs before the app and needs seconds. While it hangs, the app is not released.
+        - alert: TablesJobStuck
+          expr: kube_job_status_active{namespace="{{ .Release.Namespace }}", job_name="create-tables"} > 0
+          for: 1m
+          labels:
+            severity: warning
+          annotations:
+            summary: The release waits for the job create-tables
+            description: >-
+              Look at the pod of the job. Fix or revert the change in Git.
+    - name: traffic
+      rules:
+        - alert: RequestsFailing
+          expr: |
+            sum(rate(http_request_duration_seconds_count{namespace="{{ .Release.Namespace }}", status=~"5.."}[1m]))
+            / sum(rate(http_request_duration_seconds_count{namespace="{{ .Release.Namespace }}"}[1m])) > {{ .Values.alerts.maxErrorShare }}
+          for: 30s
+          labels:
+            severity: critical
+          annotations:
+            summary: '{{ `{{ $value | humanizePercentage }}` }} of all requests fail'
+            description: >-
+              The app answers with 5xx errors, in all versions together.
+              Look at its logs and at the connection to the database.
+        # A pod that hangs reports no errors. Prometheus only notices that it doesn't answer.
+        - alert: PodsNotAnswering
+          expr: |
+            (sum(up{namespace="{{ .Release.Namespace }}", job="order-desk"}) or vector(0))
+            < {{ .Values.alerts.minPodShare }} * {{ .Values.replicas }}
+          for: 30s
+          labels:
+            severity: critical
+          annotations:
+            summary: Only {{ `{{ $value }}` }} of {{ .Values.replicas }} app pods answer
+            description: >-
+              Look at the state of the pods, of their nodes and of the database.
 ---
 apiVersion: v1
 kind: ConfigMap

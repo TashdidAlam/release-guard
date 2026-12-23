@@ -17,6 +17,8 @@ release:
   # Percent of the pods that run the new version, with a pause after each step.
   shares: [20, 40, 60]
   pause: 2m
+  # A new version has to start within this time.
+  startLimitSeconds: 180
   # Every 30 seconds the new version is measured. One more bad result than allowed stops the release.
   badMeasurementsAllowed: 2
   maxErrorShare: 0.05
@@ -25,6 +27,12 @@ release:
   # Requests to the new version in 30 seconds.
   minRequests: 100
   prometheus: http://prometheus-operated.monitoring:9090
+
+# When the alerts for the whole app fire, all versions together.
+alerts:
+  maxErrorShare: 0.05
+  # A release may take one of five pods away.
+  minPodShare: 0.8
 
 resources:
   requests: { cpu: 50m, memory: 96Mi }
