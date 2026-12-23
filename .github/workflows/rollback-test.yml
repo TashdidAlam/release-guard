@@ -1,0 +1,89 @@
+name: Rollback test
+run-name: ${{ inputs.without_checks && 'Rollback test without the checks, must fail' || '' }}
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - app/**
+      - scripts/**
+      - Dockerfile
+      - .dockerignore
+      - pyproject.toml
+      - uv.lock
+      - chart/**
+      - traffic/**
+      - cluster/**
+      - "!cluster/argocd-*"
+      - tests/rollback.py
+      - .github/workflows/rollback-test.yml
+  workflow_dispatch:
+    inputs:
+      without_checks:
+        description: Remove the checks. The test must then fail, because nothing stops the bad version.
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}-${{ inputs.without_checks }}
+  cancel-in-progress: true
+
+jobs:
+  rollback:
+    name: Rollback test${{ inputs.without_checks && ' without the checks' || '' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      IMAGE_TAG: ${{ github.sha }}
+      WITHOUT_CHECKS: ${{ inputs.without_checks || false }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Create the cluster
+        uses: helm/kind-action@ea822c7bf1874f08e5a491df991c228edffc3376 # v1.15.2
+        with:
+          version: v0.33.0
+          kubectl_version: v1.37.0
+          config: cluster/kind.yaml
+          cluster_name: release-guard
+          wait: 3m
+      - name: Install Prometheus
+        run: >
+          helm install prometheus kube-prometheus-stack
+          --repo https://prometheus-community.github.io/helm-charts --version 96.9.4
+          --namespace monitoring --create-namespace --values cluster/prometheus-values.yaml
+          --set grafana.enabled=false --set alertmanager.enabled=false --wait
+      - name: Install Argo Rollouts
+        run: >
+          helm install argo-rollouts argo-rollouts
+          --repo https://argoproj.github.io/argo-helm --version 2.44.2
+          --namespace argo-rollouts --create-namespace --values cluster/rollouts-values.yaml --wait
+      - name: Build the app of this commit
+        run: |
+          docker build --provenance=false --build-arg GIT_COMMIT="$IMAGE_TAG" --tag "release-guard:$IMAGE_TAG" .
+          docker save --output "$RUNNER_TEMP/app.tar" "release-guard:$IMAGE_TAG"
+          kind load image-archive "$RUNNER_TEMP/app.tar" --name release-guard
+      - name: Install the published version
+        run: python3 tests/rollback.py start
+      - name: Release a good version
+        run: python3 tests/rollback.py good
+      - name: Release a version with errors
+        run: python3 tests/rollback.py errors
+      - name: Release a slow version
+        run: python3 tests/rollback.py speed
+      - name: Show the cluster
+        if: failure()
+        run: |
+          kubectl get pods --all-namespaces --output wide
+          kubectl --namespace order-desk describe rollout order-desk
+          kubectl --namespace order-desk describe analysisruns
+          kubectl --namespace order-desk get events --sort-by .lastTimestamp
+          kubectl --namespace order-desk logs job/create-tables --tail 30
+          kubectl --namespace order-desk logs --selector app=order-desk --prefix --tail 20
+          kubectl --namespace traffic logs deployment/k6 --tail 30
+          kubectl --namespace argo-rollouts logs deployment/argo-rollouts --tail 100
+        shell: bash {0}
