@@ -45,7 +45,7 @@
           {
             "matcher": {
               "id": "byName",
-              "options": "Healthy"
+              "options": "Completed"
             },
             "properties": [
               {
@@ -90,7 +90,52 @@
           {
             "matcher": {
               "id": "byName",
-              "options": "Degraded"
+              "options": "Abort"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "red"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Timeout"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "red"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Error"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "red"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "InvalidSpec"
             },
             "properties": [
               {
@@ -543,7 +588,7 @@
           {
             "matcher": {
               "id": "byName",
-              "options": "Healthy"
+              "options": "Completed"
             },
             "properties": [
               {
@@ -588,7 +633,52 @@
           {
             "matcher": {
               "id": "byName",
-              "options": "Degraded"
+              "options": "Abort"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "red"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Timeout"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "red"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Error"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "red"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "InvalidSpec"
             },
             "properties": [
               {
