@@ -35,6 +35,41 @@ spec:
             description: >-
               Git asks for a version that the cluster doesn't run.
               Fix or revert the change in Git.
+        # The job runs before the app, so a release that breaks it never reaches the app.
+        - alert: TablesJobFailed
+          expr: kube_job_failed{namespace="{{ .Release.Namespace }}", job_name="create-tables"} == 1
+          labels:
+            severity: warning
+          annotations:
+            summary: The last release stopped before it reached the app
+            description: >-
+              The job create-tables failed. Fix or revert the change in Git.
+    - name: traffic
+      rules:
+        - alert: RequestsFailing
+          expr: |
+            sum(rate(http_request_duration_seconds_count{namespace="{{ .Release.Namespace }}", status=~"5.."}[1m]))
+            / sum(rate(http_request_duration_seconds_count{namespace="{{ .Release.Namespace }}"}[1m])) > {{ .Values.alerts.maxErrorShare }}
+          for: 30s
+          labels:
+            severity: critical
+          annotations:
+            summary: '{{ `{{ $value | humanizePercentage }}` }} of all requests fail'
+            description: >-
+              The app answers with 5xx errors, in all versions together.
+              Look at its logs and at the connection to the database.
+        # A pod that hangs reports no errors. Prometheus only notices that it doesn't answer.
+        - alert: PodsNotAnswering
+          expr: |
+            (sum(up{namespace="{{ .Release.Namespace }}", job="order-desk"}) or vector(0))
+            < {{ .Values.alerts.minPodShare }} * {{ .Values.replicas }}
+          for: 30s
+          labels:
+            severity: critical
+          annotations:
+            summary: Only {{ `{{ $value }}` }} of {{ .Values.replicas }} app pods answer
+            description: >-
+              Look at the state of the pods, of their nodes and of the database.
 ---
 apiVersion: v1
 kind: ConfigMap

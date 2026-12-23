@@ -26,6 +26,12 @@ release:
   minRequests: 100
   prometheus: http://prometheus-operated.monitoring:9090
 
+# When the alerts for the whole app fire, all versions together.
+alerts:
+  maxErrorShare: 0.05
+  # A release may take one of five pods away.
+  minPodShare: 0.8
+
 resources:
   requests: { cpu: 50m, memory: 96Mi }
   limits: { memory: 192Mi }
