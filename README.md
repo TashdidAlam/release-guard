@@ -2,18 +2,33 @@
 
 A local Kubernetes setup that rolls back a bad release by itself. A new version of the app gets a small share of the traffic, Prometheus measures its errors and speed, and the release continues or goes back.
 
-**Status:** in progress. On a local cluster, a bad version from Git is rolled back without anybody touching it. GitHub Actions [tests this](#the-rollback-test) on a fresh cluster.
+![Dashboard while a version with 20% errors is released: its error line jumps over the limit, then the old version gets all requests back](docs/rollback.gif)
 
-| Part | Status |
-|---|---|
-| Order desk with `/metrics` and a fault setting | Works |
-| Pull request checks | Works |
-| Helm chart, database in the cluster, Argo CD | Works |
-| Release in steps with automatic rollback, dashboard, alert, test traffic | Works |
-| [Rollback test in GitHub Actions](https://github.com/TashdidAlam/release-guard/actions/workflows/rollback-test.yml) | Works |
-| [Five planned failures with incident reports](#planned-failures) | Works |
+*A version with 20% errors is released and taken back, sped up. Nobody touches it. The numbers at the top cover the last 4 minutes.*
+
+| First 10 minutes of a release with 20% errors | With the checks | Without them |
+|---|---|---|
+| Failed requests | 0.65% | 12.59% |
+| Version with errors | Rolled back after 1:45 | On all pods after 6:23 |
+
+The numbers come from [the rollback test](#the-rollback-test), which runs in GitHub Actions on a fresh cluster. There are also [five planned failures](#planned-failures) with a script and an incident report each.
 
 It is a local demo, not a production setup. It needs no cloud account.
+
+```mermaid
+flowchart LR
+  G["Git<br/>wanted version"] --> CD["Argo CD"] --> RO["Argo Rollouts<br/>releases in steps"]
+  RO --> OLD["Old version<br/>4 pods"]
+  RO --> NEW["New version<br/>1 pod"]
+  K6["k6<br/>test traffic"] --> OLD
+  K6 --> NEW
+  OLD --> P["Prometheus"]
+  NEW --> P
+  P -->|"good or bad?"| RO
+  P --> GR["Grafana"]
+```
+
+A version with icons, one release step by step and the rollback test are in [docs/architecture-icons.drawio](docs/architecture-icons.drawio). Open the file in [draw.io](https://app.diagrams.net).
 
 ## The app
 

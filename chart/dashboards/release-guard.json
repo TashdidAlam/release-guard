@@ -354,6 +354,7 @@
             "lineWidth": 2,
             "fillOpacity": 0,
             "showPoints": "never",
+            "axisSoftMax": 0.3,
             "spanNulls": false,
             "thresholdsStyle": {
               "mode": "dashed"

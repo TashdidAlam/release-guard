@@ -1,7 +1,7 @@
 image:
   repository: ghcr.io/tashdidalam/release-guard
   # Commit SHA of the version to run.
-  tag: c6e33c69882f04c5d153dcb2d02e5d5377f9fef3
+  tag: 5e7da7e7c0dcba4d95c11b4bc86de61de6188a1a
 
 replicas: 5
 

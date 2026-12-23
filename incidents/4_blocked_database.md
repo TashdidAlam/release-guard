@@ -47,6 +47,6 @@ The script turned Argo CD on again, and Argo CD put the rule from Git back. The 
 - **Two alerts** in [monitoring.yaml](../chart/templates/monitoring.yaml). `RequestsFailing` fires when more than 5% of all requests end in an error. `PodsNotAnswering` fires when Prometheus reaches fewer than four of the five pods, so it also sees an app that hangs. We tested it with the old app: it fired 64 seconds after the database restart, while no pod was ready.
 - **Short time limits** for the database in [store.py](../app/store.py): one second to connect, two to answer, two attempts. A request now fails quickly, the app can still answer, and the errors are counted.
 
-The second change needs a new image, so it reaches the cluster with the next version in [values.yaml](../chart/values.yaml). We tested it with an image built on the laptop.
+The numbers above come from an image built on the laptop. We repeated the test with the published image that [values.yaml](../chart/values.yaml) names now: the alert fired 57 seconds after the database restart, and all five pods stayed ready.
 
 Repeat it with `uv run incidents/4_blocked_database.py`.
