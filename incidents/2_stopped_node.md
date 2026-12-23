@@ -19,7 +19,7 @@ We stopped one of the two worker nodes with `docker stop`, like a server that is
 
 Without the database, almost all failures came in the first minute, before Kubernetes noticed the stopped node. In a second run with the same worker, three app pods were on it. Then 1,703 of 19,106 requests failed (9%): 1,544 in the first minute, 144 in the second, 15 in the third and none later.
 
-The app itself reported no error in that run. All failed requests went to pods that were gone, and only k6 could see them.
+The app itself reported no error in that run. The failed requests went to pods that were gone, so only k6 could see them.
 
 ## How we saw it
 
@@ -28,7 +28,7 @@ Both runs went through the same steps:
 | Time | |
 |---|---|
 | 0:00 | Node stopped. Its app pods are gone, but still get requests |
-| 0:49 | Kubernetes calls the node *NotReady* and sends no more requests to its pods |
+| 0:49 | Kubernetes calls the node *NotReady* and starts to take its pods out of the Service |
 | 1:00 | Alert |
 | 5:50 | Kubernetes gives up on the pods and starts new ones on the other worker |
 | 6:03 | Five of five app pods are ready, and the script starts the node again |
