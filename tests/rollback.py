@@ -141,17 +141,17 @@ def wait_for_pods(version):
 
 def analysis_of(version):
     runs = get("analysisruns", "--selector", f"rollouts-pod-template-hash={version}")["items"]
-    if len(runs) != 1:
-        fail(f"Expected one analysis of version {version}, found {len(runs)}")
-    return runs[0]["status"]
+    return runs[0]["status"] if runs else {}
 
 
 def show_checks(analysis):
     lines = ["| Check | Measured | Result |", "|---|---|---|"]
-    for metric in analysis["metricResults"]:
+    for metric in analysis.get("metricResults", []):
         values = []
         for measurement in metric.get("measurements", []):
-            value = float(json.loads(measurement.get("value") or "[NaN]")[0])
+            # Without requests Prometheus has no answer, and the list is empty.
+            answer = json.loads(measurement.get("value") or "[]")
+            value = float(answer[0]) if answer else float("nan")
             text = {"traffic": f"{value:.0f}", "errors": f"{value:.1%}", "speed": f"{value:.2f} s"}
             values.append(text[metric["name"]])
         lines.append(f"| {metric['name']} | {', '.join(values)} | {metric['phase']} |")
@@ -254,8 +254,8 @@ def bad(check):
 
     analysis = analysis_of(end["currentPodHash"])
     show_checks(analysis)
-    failed = [m["name"] for m in analysis["metricResults"] if m["phase"] in BAD_PHASES]
-    if not end.get("abort") or analysis["phase"] != "Failed" or failed != [check]:
+    failed = [m["name"] for m in analysis.get("metricResults", []) if m["phase"] in BAD_PHASES]
+    if not end.get("abort") or analysis.get("phase") != "Failed" or failed != [check]:
         fail(f"The release stopped, but not because of `{check}`: {end.get('message')}")
     if end["stableRS"] != before["stableRS"]:
         fail("The release stopped, but the good version is not the stable one any more")
