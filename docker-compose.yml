@@ -20,8 +20,7 @@ services:
 
   create-tables:
     <<: *app
-    command: ["python", "/scripts/create_local_tables.py"]
-    volumes: ["./scripts:/scripts:ro"]
+    command: ["python", "-m", "scripts.create_local_tables"]
     healthcheck: { disable: true }
     depends_on: [dynamodb]
 

@@ -12,6 +12,7 @@ RUN useradd --uid 10001 --no-create-home --shell /usr/sbin/nologin app
 WORKDIR /srv
 COPY --from=build /srv/.venv .venv
 COPY app app
+COPY scripts scripts
 ARG GIT_COMMIT=unknown
 ENV PATH=/srv/.venv/bin:$PATH PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1 GIT_COMMIT=$GIT_COMMIT
 USER 10001
