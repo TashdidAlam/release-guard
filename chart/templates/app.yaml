@@ -13,6 +13,7 @@ spec:
     matchLabels: { app: order-desk }
   strategy:
     canary:
+      {{- if .Values.release.checks }}
       analysis:
         # Start when the first new pod is ready.
         startingStep: 1
@@ -21,6 +22,7 @@ spec:
         args:
           - name: version
             valueFrom: { podTemplateHashValue: Latest }
+      {{- end }}
       steps:
         {{- range .Values.release.shares }}
         - setWeight: {{ . }}
