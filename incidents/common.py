@@ -170,7 +170,7 @@ class Incident:
         return not bad and rate > 40, "good traffic" if not bad else "requests still fail"
 
     def begin(self):
-        self.wait_for("a healthy app", 600, self._healthy)
+        self.wait_for("a healthy app", 900, self._healthy)
         k6 = [pod for pod in get("pods", namespace="traffic")["items"] if ready(pod)]
         self._k6 = k6[0]["metadata"]["name"]
         self.known_alerts = {
@@ -224,15 +224,15 @@ class Incident:
 
 @contextmanager
 def incident(put_back):
-    """Run the body as an incident and call put_back() at the end, whatever happens."""
+    """Run the body as an incident. Put everything back and show the numbers, whatever happens."""
     watch = Incident()
     watch.begin()
     try:
         yield watch
     finally:
         put_back()
-    watch.recovered()
-    watch.end()
+        watch.recovered()
+        watch.end()
 
 
 def main(play):

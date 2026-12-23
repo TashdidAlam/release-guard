@@ -2,7 +2,7 @@
 
 import argparse
 
-from common import APP, REPLICAS, get, incident, main, pods, ready, ready_pods, run
+from common import REPLICAS, get, incident, main, pods, ready, run
 
 LABEL = '{{index .Config.Labels "io.x-k8s.kind.cluster"}}'
 
@@ -40,16 +40,24 @@ def play(with_database):
 
         watch.wait_for("Kubernetes to notice", 180, noticed)
 
-        def moved():
-            app = [p for p in ready_pods() if p["spec"]["nodeName"] != node]
-            database = pods("database")[0]
-            phase = "ready" if ready(database) else "not ready"
-            if "deletionTimestamp" in database["metadata"]:
-                phase += ", waits for its node to be deleted"
-            state = f"{len(app)} {APP} pods ready on the other worker, database {phase}"
-            return len(app) == REPLICAS, state
+        def pods_elsewhere():
+            return [p for p in pods() if p["spec"].get("nodeName") != node]
 
-        watch.wait_for("all app pods on the other worker", 600, moved)
+        def moved():
+            database = pods("database")[0]
+            text = "ready" if ready(database) else "not ready"
+            if "deletionTimestamp" in database["metadata"]:
+                text += ", waits for its node"
+            count = len(pods_elsewhere())
+            return count == REPLICAS, f"{count} app pods on the other worker, database {text}"
+
+        def working():
+            count = sum(ready(pod) for pod in pods_elsewhere())
+            return count == REPLICAS, f"{count} of {REPLICAS} app pods ready"
+
+        # Kubernetes waits five minutes for the node to come back.
+        watch.wait_for("new app pods on the other worker", 420, moved)
+        watch.wait_for("all app pods to be ready", 60, working, required=False)
         watch.say(f"Starting {node} again")
 
 
