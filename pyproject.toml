@@ -1,0 +1,36 @@
+[project]
+name = "release-guard"
+version = "0.1.0"
+description = "Order desk that is released in steps and rolled back when a version is bad"
+requires-python = ">=3.14"
+dependencies = [
+    "boto3>=1.45.6",
+    "fastapi>=0.168.4",
+    "prometheus-client>=0.27.0",
+    "uvicorn>=0.58.0",
+]
+
+[dependency-groups]
+dev = [
+    "httpx2>=2.18.1",
+    "moto[dynamodb]>=5.2.7",
+    "pytest>=9.2.0",
+    "ruff>=0.17.8",
+]
+
+[tool.uv]
+package = false
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "S"]
+
+[tool.ruff.lint.per-file-ignores]
+"app/faults.py" = ["S311"]
+"tests/*" = ["S101"]
