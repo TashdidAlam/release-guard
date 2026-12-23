@@ -8,6 +8,11 @@ metadata:
   annotations:
     helm.sh/hook: post-install,post-upgrade
     helm.sh/hook-delete-policy: before-hook-creation
+    # Argo CD maps the Helm hook to one that waits for the end of a release, and until then
+    # it ignores new commits. With its own hook the job runs before the app instead.
+    argocd.argoproj.io/hook: Sync
+    argocd.argoproj.io/hook-delete-policy: BeforeHookCreation
+    argocd.argoproj.io/sync-wave: "1"
 spec:
   backoffLimit: 6
   template:
