@@ -32,7 +32,7 @@ The first run, before our changes:
 | 0:37 | The database is ready again, but nobody can reach it |
 | 5:37 | Still no alert. The script gives up and repairs the rule |
 
-**The rule was wrong long before anybody could notice.** On this cluster a network rule only stops new connections, and the app keeps its old ones open. In an extra test without the database restart, no request failed in three minutes. After our changes we saw 10 failed requests in the first 30 seconds, probably because the app sometimes needs one more connection.
+**The rule was wrong long before anybody could notice.** On this cluster a network rule only stops new connections, and the app keeps its old ones open. In an extra test without the database restart, no request failed in three minutes. In two later runs 10 and 14 requests failed in the first 30 seconds, probably because the app sometimes needs one more connection.
 
 **The pods did not look healthy.** We expected that, because `/health` doesn't ask the database. But every request waited up to 60 seconds for a connection, up to four times. Soon all threads of the app were waiting, and none was left to answer `/health`, `/metrics` or the start page.
 
@@ -44,7 +44,7 @@ The script turned Argo CD on again, and Argo CD put the rule from Git back. The 
 
 ## What we changed afterwards
 
-- **Two alerts** in [monitoring.yaml](../chart/templates/monitoring.yaml). `RequestsFailing` fires when more than 5% of all requests end in an error. `PodsNotAnswering` fires when Prometheus reaches fewer than four of the five pods, so it also sees an app that hangs.
+- **Two alerts** in [monitoring.yaml](../chart/templates/monitoring.yaml). `RequestsFailing` fires when more than 5% of all requests end in an error. `PodsNotAnswering` fires when Prometheus reaches fewer than four of the five pods, so it also sees an app that hangs. We tested it with the old app: it fired 64 seconds after the database restart, while no pod was ready.
 - **Short time limits** for the database in [store.py](../app/store.py): one second to connect, two to answer, two attempts. A request now fails quickly, the app can still answer, and the errors are counted.
 
 The second change needs a new image, so it reaches the cluster with the next version in [values.yaml](../chart/values.yaml). We tested it with an image built on the laptop.

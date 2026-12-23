@@ -37,7 +37,7 @@ We expected all pods to move to the other worker. The app pods did, but only aft
 
 These are the runs with the changes below. Before them, the shop did much worse without its database:
 
-- About 2,970 of 3,000 requests per minute failed or could not be sent, the start page included. Every request waited for the database until the app couldn't answer at all, as in [failure 4](4_blocked_database.md).
+- About 2,980 of 3,000 requests per minute failed or could not be sent, the start page included. Every request waited for the database until the app couldn't answer at all, as in [failure 4](4_blocked_database.md).
 - Kubernetes restarted the hanging app pods again and again. After the node was back, all five were ready only two minutes later.
 - No alert fired in the eight minutes of the test.
 
